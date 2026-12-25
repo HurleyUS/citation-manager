@@ -30,6 +30,11 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 .agents
 .claude
 skills
+.puppeteer
+.local-chromium
+playwright-report
+test-results
+.vercel/output
 
 # IntelliJ based IDEs
 .idea
