@@ -34,7 +34,6 @@ jobs:
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      PUPPETEER_SKIP_DOWNLOAD: "1"
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -42,7 +41,7 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.3.1
+          bun-version: latest
 
       - name: Restore Bun cache
         uses: actions/cache@v4
@@ -66,7 +65,7 @@ jobs:
         run: bun install --production --frozen-lockfile
 
       - name: Pull Vercel production environment
-        run: bunx vercel pull --yes --environment="${{ github.event.inputs.environment || 'production' }}" --token="$VERCEL_TOKEN"
+        run: bunx --bun vercel pull --yes --environment="${{ github.event.inputs.environment || 'production' }}" --token="$VERCEL_TOKEN"
 
       - name: Build Vercel output
         env:
@@ -76,10 +75,10 @@ jobs:
         run: |
           export GZ_OPT="-9"
           if [ -n "${CONVEX_DEPLOYMENT:-}" ] && [ -n "${CONVEX_DEPLOY_KEY:-}" ]; then
-            bunx convex deploy --yes --cmd 'bunx vercel build --prod --token="$VERCEL_TOKEN"'
+            bunx convex deploy --yes --cmd 'bunx --bun vercel build --prod --token="$VERCEL_TOKEN"'
           else
             unset CONVEX_DEPLOYMENT CONVEX_DEPLOY_KEY
-            bunx vercel build --prod --token="$VERCEL_TOKEN"
+            bunx --bun vercel build --prod --token="$VERCEL_TOKEN"
           fi
 
       - name: Archive Vercel output
