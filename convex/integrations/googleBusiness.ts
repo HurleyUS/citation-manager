@@ -1,8 +1,6 @@
 import { v } from "convex/values";
-import {
-  type GoogleServiceAccount,
-  signGoogleServiceAccountJwt,
-} from "./googleJwt";
+import { type GoogleServiceAccount, signGoogleServiceAccountJwt } from "./googleJwt";
+import { retryWithBackoff } from "./retry";
 
 /**
  * Google Business Profile API Integration
@@ -125,37 +123,6 @@ export const mapLocationToGoogleFormat = (locationData: {
 };
 
 /**
- * Retry logic with exponential backoff
- */
-const retryWithBackoff = async <T>(
-  fn: () => Promise<T>,
-  maxRetries = 3,
-  initialDelayMs = 1000,
-): Promise<T> => {
-  let lastError: Error | null = null;
-
-  for (let attempt = 0; attempt < maxRetries; attempt++) {
-    try {
-      return await fn();
-    } catch (error) {
-      lastError = error instanceof Error ? error : new Error(String(error));
-
-      // Don't retry on auth errors
-      if (lastError.message.includes("401") || lastError.message.includes("403")) {
-        throw lastError;
-      }
-
-      if (attempt < maxRetries - 1) {
-        const delayMs = initialDelayMs * Math.pow(2, attempt);
-        await new Promise((resolve) => setTimeout(resolve, delayMs));
-      }
-    }
-  }
-
-  throw lastError || new Error("Max retries exceeded");
-};
-
-/**
  * Submit location to Google Business Profile
  * Includes retry logic and rate limiting
  */
@@ -194,7 +161,7 @@ export const submitGoogleBusiness = async (
 
         // Return structured error for user display
         if (response.status === 400) {
-          throw new Error(`Invalid location data: ${error}`);
+          throw new Error(`Invalid location data (400): ${error}`);
         } else if (response.status === 429) {
           throw new Error("Rate limited by Google - please try again later");
         } else if (response.status === 401 || response.status === 403) {

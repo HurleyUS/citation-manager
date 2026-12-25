@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import { retryWithBackoff } from "./retry";
 
 /**
  * Facebook Graph API Integration (Pages + Instagram Business)
@@ -62,37 +63,6 @@ export const mapLocationToFacebookFormat = (locationData: {
 };
 
 /**
- * Rate limiting helper with exponential backoff
- */
-const retryWithBackoff = async <T>(
-  fn: () => Promise<T>,
-  maxRetries = 3,
-  initialDelayMs = 1000,
-): Promise<T> => {
-  let lastError: Error | null = null;
-
-  for (let attempt = 0; attempt < maxRetries; attempt++) {
-    try {
-      return await fn();
-    } catch (error) {
-      lastError = error instanceof Error ? error : new Error(String(error));
-
-      // Don't retry on auth errors
-      if (lastError.message.includes("401") || lastError.message.includes("403")) {
-        throw lastError;
-      }
-
-      if (attempt < maxRetries - 1) {
-        const delayMs = initialDelayMs * Math.pow(2, attempt);
-        await new Promise((resolve) => setTimeout(resolve, delayMs));
-      }
-    }
-  }
-
-  throw lastError || new Error("Max retries exceeded");
-};
-
-/**
  * Search for existing Facebook Page
  */
 export const searchFacebookPage = async (
@@ -123,7 +93,7 @@ export const searchFacebookPage = async (
         } else if (response.status === 401) {
           throw new Error("Invalid Facebook access token");
         }
-        throw new Error(`Facebook search failed: ${response.statusText}`);
+        throw new Error(`Facebook search failed (${response.status}): ${response.statusText}`);
       }
 
       return (await response.json()) as FacebookSearchResult;
@@ -176,7 +146,7 @@ export const submitFacebookPage = async (
         } else if (response.status === 400) {
           throw new Error(`Invalid page data: ${error}`);
         }
-        throw new Error(`Facebook submission failed: ${error}`);
+        throw new Error(`Facebook submission failed (${response.status}): ${error}`);
       }
 
       return response;

@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import { retryWithBackoff } from "./retry";
 
 /**
  * Yelp Business API Integration
@@ -59,37 +60,6 @@ export const mapLocationToYelpFormat = (locationData: {
 };
 
 /**
- * Rate limiting helper with exponential backoff
- */
-const retryWithBackoff = async <T>(
-  fn: () => Promise<T>,
-  maxRetries = 3,
-  initialDelayMs = 1000,
-): Promise<T> => {
-  let lastError: Error | null = null;
-
-  for (let attempt = 0; attempt < maxRetries; attempt++) {
-    try {
-      return await fn();
-    } catch (error) {
-      lastError = error instanceof Error ? error : new Error(String(error));
-
-      // Don't retry on auth errors
-      if (lastError.message.includes("401") || lastError.message.includes("403")) {
-        throw lastError;
-      }
-
-      if (attempt < maxRetries - 1) {
-        const delayMs = initialDelayMs * Math.pow(2, attempt);
-        await new Promise((resolve) => setTimeout(resolve, delayMs));
-      }
-    }
-  }
-
-  throw lastError || new Error("Max retries exceeded");
-};
-
-/**
  * Search for existing Yelp business to link/update
  */
 export const searchYelpBusiness = async (
@@ -122,7 +92,7 @@ export const searchYelpBusiness = async (
         } else if (response.status === 401) {
           throw new Error("Invalid Yelp API key");
         }
-        throw new Error(`Yelp search failed: ${response.statusText}`);
+        throw new Error(`Yelp search failed (${response.status}): ${response.statusText}`);
       }
 
       return (await response.json()) as YelpSearchResult;

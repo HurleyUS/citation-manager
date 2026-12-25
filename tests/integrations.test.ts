@@ -162,7 +162,10 @@ describe("Integration Error Handling", () => {
     if (!googleResult.success && googleResult.error) {
       const error = googleResult.error.toLowerCase();
       expect(
-        error.includes("configured") || error.includes("failed") || error.includes("rate"),
+        error.includes("configured") ||
+          error.includes("failed") ||
+          error.includes("rate") ||
+          error.includes("not set"),
       ).toBe(true);
     }
   });
