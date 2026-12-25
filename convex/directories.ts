@@ -17,20 +17,31 @@ export const listDirectories = query({
       limit?: number;
     },
   ) => {
-    const allDirs = await ctx.db.query("directories").collect();
-
-    let filtered = allDirs;
+    const limit = args.limit;
+    let rows;
 
     if (args.category) {
-      filtered = filtered.filter((d) => d.category === args.category);
+      const categoryQuery = ctx.db
+        .query("directories")
+        .withIndex("by_category", (q) => q.eq("category", args.category as string));
+      rows =
+        args.onlyFree || limit === undefined
+          ? await categoryQuery.collect()
+          : await categoryQuery.take(limit);
+    } else if (!args.onlyFree && limit !== undefined) {
+      rows = await ctx.db.query("directories").withIndex("by_rank").take(limit);
+    } else {
+      rows = await ctx.db.query("directories").collect();
     }
+
+    let filtered = rows;
 
     if (args.onlyFree) {
       filtered = filtered.filter((d) => d.isFree);
     }
 
-    if (args.limit) {
-      filtered = filtered.slice(0, args.limit);
+    if (limit !== undefined) {
+      filtered = filtered.slice(0, limit);
     }
 
     return filtered;
@@ -48,8 +59,7 @@ export const listTopDirectories = query({
   args: { limit: v.optional(v.number()) },
   handler: async (ctx: QueryCtx, args: { limit?: number }) => {
     const limit = args.limit ?? 50;
-    const allDirs = await ctx.db.query("directories").collect();
-    return allDirs.sort((a, b) => (a.rank ?? 999) - (b.rank ?? 999)).slice(0, limit);
+    return await ctx.db.query("directories").withIndex("by_rank").order("asc").take(limit);
   },
 });
 
