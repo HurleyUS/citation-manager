@@ -62,11 +62,12 @@ export const submitFormDirectory = internalAction({
   },
   handler: async (_ctx, args): Promise<FormSubmissionResult> => {
     try {
-      // Lazy load Puppeteer (only when needed)
-      const puppeteer = require("puppeteer");
-
-      // Route to appropriate handler
-      const result = await submitToFormDirectory(puppeteer, args.directoryKey, args.locationData);
+      // Validate directoryKey before loading Puppeteer or launching Chromium
+      const result = await submitToFormDirectory(
+        () => require("puppeteer"),
+        args.directoryKey,
+        args.locationData,
+      );
 
       return {
         directoryKey: args.directoryKey,
@@ -88,31 +89,37 @@ export const submitFormDirectory = internalAction({
   },
 });
 
+const UNIMPLEMENTED_FORM_DIRECTORIES: Record<string, string> = {
+  yellowpages_form: "YellowPages form submission not yet implemented",
+  mapquest: "Mapquest form submission not yet implemented",
+  dexknows: "DexKnows form submission not yet implemented",
+  thumbtack: "ThumbTack form submission not yet implemented",
+};
+
 /**
- * Route to directory-specific form handler
+ * Route to directory-specific form handler.
+ * Short-circuits unimplemented and unknown directories before loading Puppeteer
+ * or launching a headless Chromium process.
  */
-async function submitToFormDirectory(
-  puppeteer: any,
+export async function submitToFormDirectory(
+  loadPuppeteer: () => any,
   directoryKey: string,
   locationData: FormSubmissionData,
 ): Promise<{ success: boolean; error?: string }> {
+  const unimplementedError = UNIMPLEMENTED_FORM_DIRECTORIES[directoryKey];
+  if (unimplementedError) {
+    return { success: false, error: unimplementedError };
+  }
+
+  if (directoryKey !== "citysearch") {
+    throw new Error(`Unknown form directory: ${directoryKey}`);
+  }
+
+  const puppeteer = loadPuppeteer();
   const browser = await puppeteer.launch({ headless: true });
 
   try {
-    switch (directoryKey) {
-      case "citysearch":
-        return await submitCitySearch(browser, locationData);
-      case "yellowpages_form":
-        return await submitYellowPagesForm(browser, locationData);
-      case "mapquest":
-        return await submitMapquest(browser, locationData);
-      case "dexknows":
-        return await submitDexKnows(browser, locationData);
-      case "thumbtack":
-        return await submitThumbTack(browser, locationData);
-      default:
-        throw new Error(`Unknown form directory: ${directoryKey}`);
-    }
+    return await submitCitySearch(browser, locationData);
   } finally {
     await browser.close();
   }
@@ -177,63 +184,4 @@ async function submitCitySearch(
   } finally {
     await page.close();
   }
-}
-
-/**
- * YellowPages Form Submission (backup method)
- * URL: https://www.yellowpages.com/
- *
- * Note: YellowPages has API (premium), this is form fallback
- */
-async function submitYellowPagesForm(
-  _browser: any,
-  _data: FormSubmissionData,
-): Promise<{ success: boolean; error?: string }> {
-  // Placeholder: implement similar to CitySearch
-  return {
-    success: false,
-    error: "YellowPages form submission not yet implemented",
-  };
-}
-
-/**
- * Mapquest Local Business Form Submission
- */
-async function submitMapquest(
-  _browser: any,
-  _data: FormSubmissionData,
-): Promise<{ success: boolean; error?: string }> {
-  // Placeholder
-  return {
-    success: false,
-    error: "Mapquest form submission not yet implemented",
-  };
-}
-
-/**
- * DexKnows Directory Form Submission
- */
-async function submitDexKnows(
-  _browser: any,
-  _data: FormSubmissionData,
-): Promise<{ success: boolean; error?: string }> {
-  // Placeholder
-  return {
-    success: false,
-    error: "DexKnows form submission not yet implemented",
-  };
-}
-
-/**
- * ThumbTack Service Directory Form Submission
- */
-async function submitThumbTack(
-  _browser: any,
-  _data: FormSubmissionData,
-): Promise<{ success: boolean; error?: string }> {
-  // Placeholder
-  return {
-    success: false,
-    error: "ThumbTack form submission not yet implemented",
-  };
 }
