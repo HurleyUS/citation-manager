@@ -12,8 +12,16 @@ coverage
 
 # logs
 logs
+*.log
 _.log
 report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
+
+# deploy & secret artifacts
+deployment-url.txt
+deployment.json
+health.json
+*.pem
+*.key
 
 # dotenv environment variable files
 .env

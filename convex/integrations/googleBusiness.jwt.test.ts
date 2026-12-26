@@ -9,7 +9,7 @@ function decodeJwtPart(part: string): Record<string, unknown> {
 
 describe("signGoogleServiceAccountJwt", () => {
   it("signs a three-part RS256 JWT from a PKCS8 service account key", async () => {
-    const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+    const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 1024 });
     const pem = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
 
     const jwt = await signGoogleServiceAccountJwt({

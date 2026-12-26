@@ -1,4 +1,4 @@
-import { describe, it, expect } from "@jest/globals";
+import { describe, expect, it } from "bun:test";
 import {
   submitGoogleBusiness,
   verifyGoogleBusinessSubmission,
@@ -39,26 +39,44 @@ describe("Google Business Profile Integration", () => {
   });
 
   it("returns error when GOOGLE_ACCESS_TOKEN is not set", async () => {
-    // Temporarily remove env var
+    // Temporarily remove env vars so the test never touches live Google endpoints
     const originalToken = process.env.GOOGLE_ACCESS_TOKEN;
+    const originalServiceAccount = process.env.GOOGLE_SERVICE_ACCOUNT_JSON;
     delete process.env.GOOGLE_ACCESS_TOKEN;
+    delete process.env.GOOGLE_SERVICE_ACCOUNT_JSON;
 
     try {
       const result = await submitGoogleBusiness("test-account-id", testLocation);
       expect(result.success).toBe(false);
       expect(result.error).toBeDefined();
     } finally {
-      // Restore env var
       if (originalToken) {
         process.env.GOOGLE_ACCESS_TOKEN = originalToken;
+      }
+      if (originalServiceAccount) {
+        process.env.GOOGLE_SERVICE_ACCOUNT_JSON = originalServiceAccount;
       }
     }
   });
 
   it("handles verification errors gracefully", async () => {
-    const result = await verifyGoogleBusinessSubmission("invalid-account", "invalid-location-id");
-    expect(result.verified).toBe(false);
-    expect(result.error).toBeDefined();
+    const originalToken = process.env.GOOGLE_ACCESS_TOKEN;
+    const originalServiceAccount = process.env.GOOGLE_SERVICE_ACCOUNT_JSON;
+    delete process.env.GOOGLE_ACCESS_TOKEN;
+    delete process.env.GOOGLE_SERVICE_ACCOUNT_JSON;
+
+    try {
+      const result = await verifyGoogleBusinessSubmission("invalid-account", "invalid-location-id");
+      expect(result.verified).toBe(false);
+      expect(result.error).toBeDefined();
+    } finally {
+      if (originalToken) {
+        process.env.GOOGLE_ACCESS_TOKEN = originalToken;
+      }
+      if (originalServiceAccount) {
+        process.env.GOOGLE_SERVICE_ACCOUNT_JSON = originalServiceAccount;
+      }
+    }
   });
 });
 
@@ -88,11 +106,20 @@ describe("Yelp Business Integration", () => {
   });
 
   it("handles search errors gracefully", async () => {
+    const originalFetch = globalThis.fetch;
+    let requestedUrl = "";
+    globalThis.fetch = (async (input: string | URL | Request) => {
+      requestedUrl = String(input);
+      return new Response("Unauthorized", { status: 401, statusText: "Unauthorized" });
+    }) as typeof fetch;
+
     try {
-      await searchYelpBusiness(testLocation.businessName, testLocation.city, "invalid-key");
-      // Should return null or throw, either is valid
-    } catch (error) {
-      expect(error).toBeDefined();
+      await expect(
+        searchYelpBusiness(testLocation.businessName, testLocation.city, "invalid-key"),
+      ).rejects.toThrow("Invalid Yelp API key");
+      expect(requestedUrl).toContain("https://api.yelp.com/v3/businesses/search");
+    } finally {
+      globalThis.fetch = originalFetch;
     }
   });
 
@@ -133,11 +160,20 @@ describe("Facebook Graph API Integration", () => {
   });
 
   it("handles search errors gracefully", async () => {
+    const originalFetch = globalThis.fetch;
+    let requestedUrl = "";
+    globalThis.fetch = (async (input: string | URL | Request) => {
+      requestedUrl = String(input);
+      return new Response("Bad Request", { status: 400, statusText: "Bad Request" });
+    }) as typeof fetch;
+
     try {
-      await searchFacebookPage(testLocation.businessName, testLocation.city, "invalid-token");
-      // Should return null or throw
-    } catch (error) {
-      expect(error).toBeDefined();
+      await expect(
+        searchFacebookPage(testLocation.businessName, testLocation.city, "invalid-token"),
+      ).rejects.toThrow("Facebook search failed (400)");
+      expect(requestedUrl).toContain("https://graph.facebook.com/v18.0/search");
+    } finally {
+      globalThis.fetch = originalFetch;
     }
   });
 
