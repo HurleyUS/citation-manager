@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "bun scripts/lint.mts",
     "lint:fix": "bun scripts/lint.mts",
-    "type-check": "tsc --noEmit",
+    "type-check": "tsgo --noEmit",
     "convex:dev": "convex dev",
     "convex:deploy": "convex deploy",
     "dev:raw": "next dev",
