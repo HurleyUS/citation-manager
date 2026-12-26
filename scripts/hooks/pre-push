@@ -14,10 +14,19 @@ if [[ "$should_run" -eq 0 ]]; then
   exit 0
 fi
 
-bun run format
 bun lint
 bun tsc
-bunx --bun fallow audit --format json --quiet --explain > /tmp/fallow-audit.json
-"$HOME/bin/freview" --summary || {
-  echo "freview reported inherited project debt; fallow audit passed for this changeset. See REVIEW.md."
-}
+
+audit_file="$(mktemp "${TMPDIR:-/tmp}/fallow-audit-XXXXXX.json")"
+trap 'rm -f "$audit_file"' EXIT
+if command -v fallow >/dev/null 2>&1; then
+  fallow audit --format json --quiet --explain > "$audit_file"
+else
+  bunx --bun fallow audit --format json --quiet --explain > "$audit_file"
+fi
+
+if [[ -x "$HOME/bin/freview" ]]; then
+  "$HOME/bin/freview" --summary || {
+    echo "freview reported inherited project debt; fallow audit passed for this changeset. See REVIEW.md."
+  }
+fi
