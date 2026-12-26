@@ -3,23 +3,22 @@
 import Link from "next/link";
 import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { summarizeSubmissions } from "@/lib/submissionStatus";
 
 export default function SubmissionsPage() {
   const locations = useQuery(api.locations.listLocations);
   const [selectedLocationId, setSelectedLocationId] = useState<string>("");
 
-  const locationSubmissions = selectedLocationId
-    ? useQuery(api.submissions.getLocationSubmissions, {
-        locationId: selectedLocationId as any,
-      })
-    : null;
+  const locationSubmissions = useQuery(
+    api.submissions.getLocationSubmissions,
+    selectedLocationId ? { locationId: selectedLocationId as any } : "skip",
+  );
 
-  const submissionStatus = selectedLocationId
-    ? useQuery(api.submissions.getSubmissionStatus, {
-        locationId: selectedLocationId as any,
-      })
-    : null;
+  const submissionStatus = useMemo(
+    () => (locationSubmissions ? summarizeSubmissions(locationSubmissions) : null),
+    [locationSubmissions],
+  );
 
   const getStatusBadge = (status: string) => {
     const badges: Record<string, { bg: string; text: string; label: string }> = {
